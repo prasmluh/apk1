@@ -1,0 +1,38 @@
+name: Build Go Fyne APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Buat ikon otomatis & unduh modul Go
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev xorg-dev imagemagick
+          convert -size 512x512 xc:#0C0C0C -fill "#00FF66" -gravity center -pointsize 160 -annotate 0 ">_" icon.png
+          go mod tidy
+
+      - name: Pasang Fyne CLI & Build APK
+        run: |
+          go install fyne.io/fyne/v2/cmd/fyne@latest
+          export ANDROID_NDK_HOME=$(ls -d $ANDROID_HOME/ndk/* | tail -n 1)
+          fyne package -os android -app-id com.contoh.hellocli -icon icon.png
+
+      - name: Upload file APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hellocli-apk
+          path: "*.apk"
