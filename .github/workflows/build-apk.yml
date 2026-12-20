@@ -17,19 +17,31 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.23'
+          cache: false
 
-      - name: Buat ikon otomatis & unduh modul Go
+      - name: Buat ikon otomatis dengan Python
+        run: |
+          python3 -c '
+          from PIL import Image, ImageDraw
+          img = Image.new("RGB", (512, 512), "#0C0C0C")
+          d = ImageDraw.Draw(img)
+          d.rectangle([60, 60, 452, 452], outline="#00FF66", width=16)
+          img.save("icon.png")
+          ' || curl -sL https://githubusercontent.com -o icon.png
+
+      - name: Pasang dependensi sistem & Android NDK
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev xorg-dev imagemagick
-          convert -size 512x512 xc:#0C0C0C -fill "#00FF66" -gravity center -pointsize 160 -annotate 0 ">_" icon.png
+          sudo apt-get install -y libgl1-mesa-dev xorg-dev
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.3.11579264"
           go mod tidy
 
       - name: Pasang Fyne CLI & Build APK
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/26.3.11579264
         run: |
           go install fyne.io/fyne/v2/cmd/fyne@latest
-          export ANDROID_NDK_HOME=$(ls -d $ANDROID_HOME/ndk/* | tail -n 1)
-          fyne package -os android -app-id com.contoh.hellocli -icon icon.png
+          $(go env GOPATH)/bin/fyne package -os android -app-id com.contoh.hellocli -icon icon.png
 
       - name: Upload file APK
         uses: actions/upload-artifact@v4
