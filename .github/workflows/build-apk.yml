@@ -19,24 +19,43 @@ jobs:
           go-version: '1.23'
           cache: false
 
-      - name: Buat ikon otomatis dengan Python
+      - name: Buat ikon PNG otomatis
         run: |
-          python3 -c '
-          from PIL import Image, ImageDraw
-          img = Image.new("RGB", (512, 512), "#0C0C0C")
-          d = ImageDraw.Draw(img)
-          d.rectangle([60, 60, 452, 452], outline="#00FF66", width=16)
-          img.save("icon.png")
-          ' || curl -sL https://githubusercontent.com -o icon.png
+          cat << 'EOF' > makeicon.go
+          package main
+          import (
+            "image"
+            "image/color"
+            "image/png"
+            "os"
+          )
+          func main() {
+            img := image.NewRGBA(image.Rect(0, 0, 512, 512))
+            for y := 0; y < 512; y++ {
+              for x := 0; x < 512; x++ {
+                if x < 30 || x > 482 || y < 30 || y > 482 {
+                  img.Set(x, y, color.RGBA{0, 255, 102, 255})
+                } else {
+                  img.Set(x, y, color.RGBA{12, 12, 12, 255})
+                }
+              }
+            }
+            f, _ := os.Create("icon.png")
+            defer f.Close()
+            png.Encode(f, img)
+          }
+          EOF
+          go run makeicon.go
+          rm makeicon.go
 
-      - name: Pasang dependensi sistem & Android NDK
+      - name: Pasang dependensi sistem dan Android NDK
         run: |
           sudo apt-get update
           sudo apt-get install -y libgl1-mesa-dev xorg-dev
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.3.11579264"
           go mod tidy
 
-      - name: Pasang Fyne CLI & Build APK
+      - name: Pasang Fyne CLI dan Build APK
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/26.3.11579264
         run: |
